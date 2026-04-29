@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>OSU Mini - Start Menu</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #111;
+            color: white;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            user-select: none;
+        }
+
+        /* หน้าจอเมนูหลัก */
+        #menu-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100; /* ให้อยู่บนสุด */
+        }
+
+        #start-btn {
+            width: 200px;
+            height: 200px;
+            background-color: #ff66aa;
+            border: 10px solid white;
+            border-radius: 50%;
+            color: white;
+            font-size: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 0 50px rgba(255, 102, 170, 0.8);
+            transition: transform 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #start-btn:hover {
+            transform: scale(1.1);
+            background-color: #ff88bb;
+        }
+
+        /* ส่วนของ UI เกม (ซ่อนไว้ก่อนเริ่ม) */
+        #game-ui {
+            display: none; 
+            text-align: center;
+            width: 100%;
+        }
+
+        #score { font-size: 60px; font-weight: bold; }
+        #combo { font-size: 24px; color: #ffcc00; }
+        #feedback { font-size: 30px; font-weight: bold; height: 40px; margin-top: 20px;}
+
+        /* CSS ของเป้า (เหมือนเดิม) */
+        .circle-container { position: absolute; width: 100px; height: 100px; cursor: crosshair; }
+
+        .hit-circle {
+            width: 100%; height: 100%;
+            background: radial-gradient(circle, #ff66aa 40%, #cc3377 100%);
+            border: 4px solid white; border-radius: 50%;
+            position: absolute; z-index: 2;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 40px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        .approach-circle {
+            width: 100%; height: 100%;
+            border: 3px solid white; border-radius: 50%;
+            position: absolute; z-index: 1;
+            transform: scale(3);
+            animation: approach 0.5s linear forwards;
+        }
+        @keyframes approach { from { transform: scale(3); opacity: 0.3; } to { transform: scale(1); opacity: 1; } }
+        .miss-text { color: #ff4757; }
+        .hit-text { color: #2ed573; }
+
+        
+    </style>
+</head>
+<body>
+
+    <div id="menu-overlay">
+        <h1 style="font-size: 50px; margin-bottom: 30px;">MINI OSU!</h1>
+        <div id="start-btn">START</div>
+        <p style="margin-top: 20px; color: #888;">อย่ากดเร็วเกินไปนะ!</p>
+    </div>
+
+    <div id="game-ui">
+        <div id="feedback"></div>
+        <div id="score">000000</div>
+        <div id="combo">Combo 0</div>
+        <div id="retry-btn">RETRY</div>
+    </div>
+
+    <script>
+        let score = 0;
+        let combo = 0;
+        const startBtn = document.getElementById('start-btn');
+        const menuOverlay = document.getElementById('menu-overlay');
+        const gameUI = document.getElementById('game-ui');
+        const scoreEl = document.getElementById('score');
+        const comboEl = document.getElementById('combo');
+        const feedbackEl = document.getElementById('feedback');
+
+        // เมื่อกดปุ่ม START
+        startBtn.addEventListener('click', () => {
+            menuOverlay.style.display = 'none'; // ซ่อนเมนู
+            gameUI.style.display = 'block';     // แสดงคะแนน
+            createTarget();                     // เริ่มสร้างเป้าแรก
+        });
+
+        function showFeedback(text, isMiss) {
+            feedbackEl.innerText = text;
+            feedbackEl.className = isMiss ? 'miss-text' : 'hit-text';
+            setTimeout(() => { feedbackEl.innerText = ''; }, 500);
+        }
+
+        function createTarget() {
+            const container = document.createElement('div');
+            container.className = 'circle-container';
+            const hitCircle = document.createElement('div');
+            hitCircle.className = 'hit-circle';
+            const approachCircle = document.createElement('div');
+            approachCircle.className = 'approach-circle';
+
+            container.appendChild(hitCircle);
+            container.appendChild(approachCircle);
+
+            const x = Math.random() * (window.innerWidth - 100);
+            const y = Math.random() * (window.innerHeight - 200) + 150;
+            container.style.left = x + 'px';
+            container.style.top = y + 'px';
+
+            const startTime = Date.now();
+
+            container.addEventListener('mousedown', function(e) {
+                e.stopPropagation();
+                const elapsed = Date.now() - startTime;
+                if (elapsed < 700) { handleMiss(container); } 
+                else { handleHit(container); }
+            });
+
+            document.body.appendChild(container);
+
+            const timeoutId = setTimeout(() => {
+                if (container.parentNode) { handleMiss(container); }
+            }, 10000);
+
+            container.dataset.timeoutId = timeoutId;
+        }
+
+        function handleHit(element) {
+            score += 100 + (combo * 10);
+            combo++;
+            updateUI();
+            showFeedback('PERFECT!', false);
+            clearTimeout(element.dataset.timeoutId);
+            element.remove();
+            createTarget();
+        }
+
+        function handleMiss(element) {
+            combo = 0;
+            updateUI();
+            showFeedback('MISS...', true);
+            clearTimeout(element.dataset.timeoutId);
+            element.remove();
+            setTimeout(createTarget, 300);
+        }
+
+        function updateUI() {
+            scoreEl.innerText = score.toString().padStart(6, '0');
+            comboEl.innerText = `Combo ${combo}`;
+        }
+
+        // 1. ฟังก์ชันสร้างเสียงสังเคราะห์ (Web Audio API)
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playSound(frequency, type, duration) {
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+
+    oscillator.type = type; // 'sine', 'square', 'sawtooth', 'triangle'
+    oscillator.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+    
+    gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime); // ความดัง (0.1 = 10%)
+    gainNode.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    oscillator.start();
+    oscillator.stop(audioCtx.currentTime + duration);
+}
+
+// 2. ปรับฟังก์ชัน handleHit ให้มีเสียง "ปิ๊ง"
+function handleHit(element) {
+    playSound(880, 'sine', 0.2); // เสียงสูง ใสๆ (A5 note)
+    score += 100 + (combo * 10);
+    combo++;
+    updateUI();
+    showFeedback('PERFECT!', false);
+    clearTimeout(element.dataset.timeoutId);
+    element.remove();
+    createTarget();
+}
+
+// 3. ปรับฟังก์ชัน handleMiss ให้มีเสียง "ตุ้บ"
+function handleMiss(element) {
+    playSound(110, 'sawtooth', 0.3); // เสียงต่ำ ทุ้มๆ (A2 note)
+    combo = 0;
+    updateUI();
+    showFeedback('MISS...', true);
+    clearTimeout(element.dataset.timeoutId);
+    element.remove();
+    setTimeout(createTarget, 300);
+}
+
+// 4. เพิ่มเสียงตอนกดปุ่ม START ด้วยก็ดีนะ
+startBtn.addEventListener('click', () => {
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume(); // ปลดล็อคระบบเสียง (กฎของ Browser)
+    }
+    playSound(440, 'sine', 0.5); 
+    menuOverlay.style.display = 'none';
+    gameUI.style.display = 'block';
+    createTarget();
+});
+
+const gameOverOverlay = document.getElementById('game-over-overlay');
+const retryBtn = document.getElementById('retry-btn');
+const finalScoreEl = document.getElementById('final-score');
+
+// ฟังก์ชันจบเกม (คุณสามารถสั่งเรียกใช้ฟังก์ชันนี้ได้เมื่อต้องการ)
+function endGame() {
+    gameOverOverlay.style.display = 'flex';
+    gameUI.style.display = 'none';
+    finalScoreEl.innerText = `Final Score: ${score.toString().padStart(6, '0')}`;
+    
+    // ลบเป้าที่ค้างอยู่ในหน้าจอออกให้หมด
+    const targets = document.querySelectorAll('.circle-container');
+    targets.forEach(t => t.remove());
+}
+
+// ฟังก์ชันรีเซ็ตค่าเริ่มต้น
+function resetGame() {
+    score = 0;
+    combo = 0;
+    updateUI();
+    gameOverOverlay.style.display = 'none';
+    gameUI.style.display = 'block';
+    createTarget(); // เริ่มสร้างเป้าใหม่
+}
+
+// เมื่อกดปุ่ม RETRY
+retryBtn.addEventListener('click', () => {
+    playSound(440, 'sine', 0.2); // เสียงยืนยัน
+    resetGame();
+});
+
+let targetNumber = 1; // ตัวแปรนับเลขปุ่ม
+
+function createTarget() {
+    const container = document.createElement('div');
+    container.className = 'circle-container';
+    
+    const hitCircle = document.createElement('div');
+    hitCircle.className = 'hit-circle';
+    
+    // ใส่ตัวเลขเข้าไปในปุ่ม
+    hitCircle.innerText = targetNumber; 
+    
+    // อัปเดตเลขถัดไป (ถ้าถึง 9 ให้กลับไปเริ่ม 1 ใหม่ หรือจะนับไปเรื่อยๆ ก็ได้)
+    targetNumber = targetNumber >= 9 ? 1 : targetNumber + 1;
+
+    const approachCircle = document.createElement('div');
+    approachCircle.className = 'approach-circle';
+
+    container.appendChild(hitCircle);
+    container.appendChild(approachCircle);
+
+    // ... ส่วนการสุ่มตำแหน่งและการคำนวณเวลา (เหมือนเดิม) ...
+    const x = Math.random() * (window.innerWidth - 100);
+    const y = Math.random() * (window.innerHeight - 200) + 150;
+    container.style.left = x + 'px';
+    container.style.top = y + 'px';
+
+    const startTime = Date.now();
+    container.addEventListener('mousedown', function(e) {
+        e.stopPropagation();
+        const elapsed = Date.now() - startTime;
+        if (elapsed < 700) { handleMiss(container); } 
+        else { handleHit(container); }
+    });
+
+    document.body.appendChild(container);
+
+    const timeoutId = setTimeout(() => {
+        if (container.parentNode) { handleMiss(container); }
+    }, 1000);
+    container.dataset.timeoutId = timeoutId;
+}
+
+if (targetNumber === 1) {
+    hitCircle.style.backgroundColor = "#ff66aa"; // สีชมพู
+} else if (targetNumber === 5) {
+    hitCircle.style.backgroundColor = "#66aaff"; // เปลี่ยนเป็นสีฟ้าตอนเลข 5
+}
+    </script>
+</body>
+</html>
+
